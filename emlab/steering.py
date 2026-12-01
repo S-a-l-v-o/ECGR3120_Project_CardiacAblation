@@ -12,6 +12,7 @@ import numpy as np
 from . import constants as C
 from .geometry import TipMagnet, Catheter
 from .magnetostatics import loop_segments
+from scipy.optimize import brentq
 
 
 def moment_vector(magnet: TipMagnet = None, direction=(0.0, 0.0, 1.0)):
@@ -28,8 +29,7 @@ def moment_vector(magnet: TipMagnet = None, direction=(0.0, 0.0, 1.0)):
     magnet.moment_magnitude already does M*V for you — see emlab/geometry.py.
     """
     #Ensure magnet is TipMagnet object
-    if (magnet == None):
-        magent = TipMagnet()
+    if magnet is None: magnet = TipMagnet()
     
     #Normalize direction vector
     d = np.asarray(direction, dtype=float)
@@ -65,6 +65,8 @@ def equivalent_loop(magnet: TipMagnet = None, tilt=0.0, n_seg=180):
 
     CHECK  current * pi * magnet.radius**2 must equal magnet.moment_magnitude.
     """
+    if magnet is None: magnet = TipMagnet()
+    
     current = magnet.magnetisation * magnet.length
     mid, vec = loop_segments(magnet.radius, 0.0, n_seg)
 
@@ -158,15 +160,22 @@ def equilibrium_tilt(commanded, b_magnitude, catheter: Catheter = None):
 
     CHECK  at 79.6 mT a 60 degree command should reach about 30 degrees.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: equilibrium_tilt")
+    #Magnitude and spring constant
+    m = catheter.magnet.moment_magnitude
+    k = catheter.shaft_stiffness
+
+    #Define tilt equation
+    def residual(theta):
+        return k * theta - m * b_magnitude * np.sin(commanded - theta)
+    
+    if (commanded <= 0):
+        return 0.0
+    
+    #Find root of tilt equation
+    return float(brentq(residual, 0.0, commanded, xtol=1e-12))
 
 
 def angle_error(commanded, b_magnitude, catheter: Catheter = None):
     """commanded - achieved, radians.  One line, using equilibrium_tilt."""
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: angle_error")
+    #Error of commanded angle and tilted angle
+    return commanded - equilibrium_tilt(commanded, b_magnitude, catheter)

@@ -13,6 +13,8 @@ import numpy as np
 
 from . import constants as C
 from .geometry import CoilPair
+from .magnetostatics import loop_segments
+from .magnetostatics import biot_savart
 
 
 def wire_resistance(length, area, sigma=C.SIGMA_COPPER):
@@ -22,6 +24,7 @@ def wire_resistance(length, area, sigma=C.SIGMA_COPPER):
 
     CHECK  50 m of copper with a 2 cm radius gives 6.9e-4 ohm (Exercise 4-14).
     """
+    #Length per area times resistance of copper
     return length / (sigma * area)
 
 
@@ -31,10 +34,9 @@ def coil_resistance(coil: CoilPair = None, sigma=C.SIGMA_COPPER):
     The conductor length is already worked out for you: coil.wire_length is
     N * 2 pi a.  Pass it and coil.wire_area to wire_resistance.  Two lines.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: coil_resistance")
+    if coil is None: coil = CoilPair()
+    
+    return wire_resistance(coil.wire_length, coil.wire_area)
 
 
 def coil_dissipation(coil: CoilPair = None, sigma=C.SIGMA_COPPER):
@@ -45,10 +47,9 @@ def coil_dissipation(coil: CoilPair = None, sigma=C.SIGMA_COPPER):
     CHECK  the baseline coil should come out near 1.45 kW.  If you get tens of
     megawatts you used coil.ampere_turns where coil.current belongs.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: coil_dissipation")
+    if coil is None: coil = CoilPair()
+    
+    return (coil.current ** 2) * coil_resistance(coil)
 
 
 def current_density(coil: CoilPair = None):
@@ -57,10 +58,9 @@ def current_density(coil: CoilPair = None):
     One line.  Compare the answer with 4 A/mm^2, about what a winding can take
     with forced cooling.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: current_density")
+    if coil is None: coil = CoilPair()
+    
+    return coil.current / coil.wire_area
 
 
 def force_between_coils(coil: CoilPair = None, n_seg=720):
@@ -78,11 +78,20 @@ def force_between_coils(coil: CoilPair = None, n_seg=720):
 
     CHECK  about 690 N at the baseline, and it must scale as I^2.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: force_between_coils")
+    if coil is None: coil = CoilPair()
+        
+    z_a, z_b = coil.centres
 
+    #Get coil loop segments
+    seg_mid_a, seg_vec_a = loop_segments(coil.radius, z_a, n_seg)
+    seg_mid_b, seg_vec_b = loop_segments(coil.radius, z_b, n_seg)
+
+    #Get force along coil a from coil b
+    B_a = biot_savart(seg_mid_b, seg_mid_a, seg_vec_a, coil.ampere_turns)
+    F = coil.ampere_turns * np.sum(np.cross(seg_vec_b, B_a), axis=0)
+
+    #Return z component of force
+    return float(-F[2])
 
 def force_per_length_parallel_wires(current_1, current_2, separation):
     """JOB  force per metre between two long parallel wires, as a textbook check.
@@ -92,10 +101,7 @@ def force_per_length_parallel_wires(current_1, current_2, separation):
     CHECK  1 A in each wire 1 m apart gives 2e-7 N/m — the definition the
     ampere carried until 2019.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: force_per_length_parallel_wires")
+    return (C.MU0 * current_1 * current_2) / (2 * np.pi * separation)
 
 
 def convective_area(coil: CoilPair = None):
@@ -105,10 +111,14 @@ def convective_area(coil: CoilPair = None):
     np.sqrt(coil.turns * coil.wire_area), and the surface is the circumference
     2 pi a times the bundle perimeter 4 * side.  Two lines.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: convective_area")
+    #Ensure a CoilPair
+    if coil is None: coil = CoilPair()
+    
+    #Get side length of square toroid
+    side = np.sqrt(coil.turns * coil.wire_area)
+
+    #Return surface
+    return (2 * np.pi * coil.radius * 4 * side)
 
 
 def temperature_rise(coil: CoilPair = None, h=C.H_FREE_CONVECTION):
@@ -119,7 +129,6 @@ def temperature_rise(coil: CoilPair = None, h=C.H_FREE_CONVECTION):
     the mechanical designer this coil cannot run uncooled.  Report the caveats
     with it.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 3: temperature_rise")
+    if coil is None: coil = CoilPair()
+
+    return coil_dissipation(coil) / (h * convective_area(coil))

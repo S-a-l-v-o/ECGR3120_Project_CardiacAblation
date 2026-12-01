@@ -44,13 +44,16 @@ def loop_segments(radius, centre_z=0.0, n_seg=400):
     CHECK  the returned arrays must have n_seg rows, and the segment vectors
     must sum to (almost) zero because the loop closes on itself.
     """
+    #Dividing loop into n_seg amount of radian segments
     phi = np.linspace(0, 2*np.pi, n_seg + 1)
 
+    #Position of each segment
     x = radius*np.cos(phi)
     y = radius*np.sin(phi)
     z = np.full_like(phi, centre_z)
     nodes = np.stack([x,y,z], axis=1)
 
+    #Segment direction vectors and midpoints
     seg_vec = nodes[1:] - nodes[:-1]
     seg_mid = 0.5 * (nodes[1:] + nodes[:-1])
 
@@ -84,7 +87,7 @@ def biot_savart(points, seg_mid, seg_vec, current):
           shapes (M, S, 3) and (M, S).
         * dividing by |R|^2 instead of |R|^3.
     """
-    #Force points array to 2D
+    #Force points array to be 2D
     points = np.atleast_2d(np.asarray(points, dtype=float))
 
     #R vector for every (point, seg) pair. None keyword adds new dimension to arrays,
@@ -123,9 +126,8 @@ def coil_pair_field(points, coil: CoilPair = None, n_seg=400):
     the baseline coil, pointing along +z.
     """
     #Ensure coil is CoilPair object
-    if (coil == None):
-        coil = CoilPair()
-    
+    if coil is None: coil = CoilPair()
+
     #Setup total array with zeros
     total = np.zeros((np.atleast_2d(points).shape[0], 3))
 
@@ -159,6 +161,8 @@ def on_axis_pair_bz(z, coil: CoilPair = None):
     on_axis_loop_bz(z - zb, ...), passing coil.radius, coil.current and
     coil.turns.  Superposition is legal because Maxwell's equations are linear.
     """
+    if coil is None: coil = CoilPair()
+
     z_a, z_b = coil.centres
     pair_b_z = on_axis_loop_bz(z - z_a, coil.radius, coil.current, coil.turns) + on_axis_loop_bz(z - z_b, coil.radius, coil.current, coil.turns)
     return pair_b_z
@@ -172,13 +176,13 @@ def uniformity(field_magnitudes, reference=None):
     so 5e-4 means "flat to 0.05 %".  If reference is None use the mean of the
     values.  Three lines: np.asarray, then .max(), .min(), and a divide.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
     b_magnitudes = np.asarray(field_magnitudes)
+
     if (reference == None):
         reference = b_magnitudes.mean()
+    
     b_uniformity = (b_magnitudes.max() - b_magnitudes.min()) / reference
+
     return b_uniformity
 
 
